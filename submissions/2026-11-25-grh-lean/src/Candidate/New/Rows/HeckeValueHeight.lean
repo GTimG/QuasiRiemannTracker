@@ -153,6 +153,85 @@ lemma exists_test_form_inner_kernelForm (H : q.IsFlat (Fin (2 * p.z - 20))) (H�
   simpa +instances [fromRows_ext_iff] using! J i
 
 seal Finset.univ Finset.sum Finset.prod in
+private lemma heightLe_inv_ratio_hV [Fintype (tameChars D.finite_isChosen.toFinset)]
+    {p q₂ : D.Pair} {q₁ q₃ : tameChars D.finite_isChosen.toFinset → D.Pair}
+    {H₁ : ∀ χ, (q₁ χ).IsFlat (Fin (2 * p.z - 20))} {H₂ : q₂.IsFlat (Fin 4)}
+    {H₃ : ∀ χ, (q₃ χ).IsFlat (Fin 4)} {t V : ℂ}
+    (ht : ∀ σ : ℂ ≃+* ℂ, ‖σ t‖ ≤ exp ((D.f : ℝ) * D.m / D.k * D.b))
+    (e : V ^ card (tameChars D.finite_isChosen.toFinset) =
+      ∏ χ, Pair.intAlgPart (H₃ χ).2 .one *
+        (Pair.intAlgPart (H₁ χ).2 .one * (t * q₂.intAlgPart H₂.2 .one)))
+    (σ : ℂ ≃+* ℂ) : ‖σ V‖ ≤ exp D.B₀ := by
+  choose _ _ _ h using exists_factorisation_le (σ : ℂ →+* ℂ) e 1
+  simp at h; grw [h, ht]; repeat grw [norm_conj_intAlgPart_le]
+  use D.le_of_hasLogBound D.lt_of_hasLogBound; all_goals apply_assumption
+
+private lemma modKernel_div_b {E : Type} [Field E] [CMType E] [WeilData E]
+    {n n' : Type} [Fintype n] [Fintype n'] {s : n → ℤˣ} {s' : n' → ℤˣ}
+    (S : Space E n s) (T : Space E n' s') (b c : AutChar E) (𝔪 : Modulus E) (Ψ P)
+    (g : Gf E n) :
+    modKernel S T 1 (b / c) 𝔪 Ψ P (1, g) (1, 1) =
+      (c.1 (G.det (s := s) (1, g)) : ℂ) * modKernel S T 1 b 𝔪 Ψ P (1, g) (1, 1) := by
+  simp [modKernel, pairTheta, pairWeil, div_eq_mul_inv]; ring
+
+private lemma coeff_jetSeries_modDatum_eq {E : Type} [Field E] [CMType E] [WeilData E]
+    {n n' : Type} [Fintype n] [Fintype n'] {s : n → ℤˣ} {s' : n' → ℤˣ}
+    (S : Space E n s) (T : Space E n' s') (b : AutChar E) (𝔪 : Modulus E) (Ψ)
+    (c : ℂ) (α) :
+    MvPowerSeries.coeff α (Space.jetSeries (S.hom T) c (modDatum S T 𝔪 Ψ vacVector)) =
+      c ^ α.degree / α.prod (fun _ k ↦ (k.factorial : ℂ)) *
+        modKernel S T 1 b 𝔪 Ψ (.monomial α 1) (1, 1) (1, 1) := by
+  simp [MvPowerSeries.coeff_apply, Space.jetSeries_apply, modKernel, pairTheta, pairWeil, modDatum]
+
+seal Finset.univ Finset.sum Finset.prod in
+private lemma heightLe_inv_ratio_K [Fintype (tameChars D.finite_isChosen.toFinset)]
+    {j : D.LiftIndex} {p q₂ : D.Pair} {hE : p.IsRankOne j}
+    {q₁ q₃ : tameChars D.finite_isChosen.toFinset → D.Pair}
+    {c₁ : ∀ χ, rankTwist (q₁ χ).ν (Fin (2 * p.z - 20)) = χ.1.1 ∧ (q₁ χ).ψ = χ.1.2}
+    {H₁ : ∀ χ, (q₁ χ).IsFlat (Fin (2 * p.z - 20))}
+    {H₂ : q₂.IsFlat (Fin 4)}
+    {c₃ : ∀ χ, rankTwist (q₃ χ).ν (Fin 4) = χ.1.1 ∧ (q₃ χ).ψ = χ.1.2}
+    {H₃ : ∀ χ, (q₃ χ).IsFlat (Fin 4)}
+    {t V : ℂ} (t0 : t ≠ 0)
+    (hd : ∀ 𝔪, 𝔪.ideal = .span {D.piGBar} → ∀ l' [Fact l'.Prime] [PadicPlace l'], ∃ α x₀,
+      (∀ σ, ∑ i, α (σ, i, ()) = p.c σ - p.z) ∧ (l' : ℝ) ^ (-D.forcedPart l') ≤
+        ‖ιₚ (P.vacuumScale D.s ^ 12 / t * ↑(∏ σ, (p.c σ - p.z).factorial) *
+          MvPowerSeries.coeff α (Space.jetSeries _ (starRingEnd ℂ ↑D.piG * P.jetScale D.s)
+          (modDatum (stdSpace _ _) (stdSpace _ (Fin 12)) 𝔪 (Pi.single x₀ 1) vacVector)))‖)
+    (e : V ^ card (tameChars D.finite_isChosen.toFinset) =
+      ∏ χ, Pair.intAlgPart (H₃ χ).2 .one *
+        (Pair.intAlgPart (H₁ χ).2 .one * (t * q₂.intAlgPart H₂.2 .one)))
+    (A : ∀ g : Gf D.E Unit, classAut stdRatPoints D.chosenLevel g = ⊥)
+    (l : PrimePadicIso) [PadicPlace l.1] (ϑ : D.Twist) (hl : (l.1 : ℕ).Coprime ϑ.levelNorm) :
+    let N := Nat.card (StdClasses (n := Unit) D.chosenLevel)
+    ∃ Ξ, AuxPair.IsTestForm _ l.1 Ξ ∧ ‖ιₚ V‖ * (l.1 : ℝ) ^ (-D.forcedPart l.1) ≤
+      ‖ιₚ ((N : ℂ) ^ 2 * inner ℂ Ξ (Pair.trivialLift hE.1 ϑ) / q₂.ratio ϑ)‖ := by
+  intro N
+  have H := hE.1
+  let b := (lValueData H ϑ).auxPair.b / (lValueData H₂.2 ϑ).auxPair.b
+  let 𝔪 := (D.levelPlaces ϑ).levelModulus 1 false
+  obtain ⟨α, x₀, hα, hd⟩ :=
+    hd 𝔪 (pow_one D.piGBar ▸ D.ideal_untwistedModulus_eq_span) l.1
+  obtain ⟨z, ψ, hr⟩ := exists_twisted_classSum_ge (D.levelPlaces ϑ).chosenPlace _
+    (D.finite_isChosen.mem_toFinset.2 ·.2.2.1) ιₚ (modKernel (stdSpace ..) (stdSpace ..) 1 b 𝔪
+    (Pi.single x₀ 1) (.monomial α 1) ⟨1, ·⟩ 1) le_rfl le_rfl A
+  obtain ⟨ψ₃, ψ₁, hψ, h⟩ := exists_factorisation_le ιₚ e ψ
+  refine (exists_test_form_inner_kernelForm (H₁ ψ₁) H₂ (H₃ ψ₃) (b := b / ψ.1.1) hE ϑ hl x₀ hα
+    (by simp [b, AuxPair.b, ← hψ, c₁, c₃, twist_one_spec, div_div, mul_assoc])).imp fun Ξ ⟨E, T⟩ ↦
+    ⟨T, ?_⟩
+  have n : stdClassSum (lValueData H ϑ).chosenLevel 1 =
+    (N : ℂ) := show stdClassSum D.chosenLevel 1 = _ by simp [classSum, A, N]; rfl
+  rw [coeff_jetSeries_modDatum_eq (b := b)] at hd
+  simp only [n, modKernel_div_b] at hr E
+  simp at hd hr E
+  grw [hd, hr, h, ratio_eq_intAlgPart_div H₂.2, Pair.trivialLift, inner_smul_right,
+    ← inner_conj_symm, inner_trivialLift _ z]
+  simp [map_classSum, hα, theta_eq_inner_kernelForm, division_def, ← mul_classSum, ← classSum_mul,
+    α.degree_eq_sum, sum_prod_type, eq_div_of_mul_eq (by simp [N]) (E _)]
+  field_simp [t0]
+  exact le_of_eq (by ring1)
+
+seal Finset.univ Finset.sum Finset.prod in
 /-- For m-fold twists θ(ι) satisfying `Data.IsFitFamily`, 1 ≤ j ≤ m and a pair p of rank one for j
 (`Data.Pair.IsRankOne`), the inverse L-value ratios 1/ρ_p(θ(ι)^j), ρ = `Data.Pair.ratio`, have
 height (`HeightLe`) at most 6B₀ − 𝖴, 𝖴 = `Data.dirCost`.
@@ -172,13 +251,11 @@ lemma heightLe_inv_ratio {θ} (o : D.IsFitFamily θ) (j : D.LiftIndex) (p : D.Pa
   obtain ⟨⟨γ, g, G⟩, V, e⟩ := o.2 j, IsAlgClosed.exists_pow_nat_eq (∏ χ, Pair.intAlgPart (H₃ χ).2
     .one * (Pair.intAlgPart (H₁ χ).2 .one * (t * q₂.intAlgPart H₂.2 .one))) f.card_pos
   let N := Nat.card (StdClasses (n := Unit) D.chosenLevel)
+  have hV (σ : ℂ ≃+* ℂ) : ‖σ V‖ ≤ exp D.B₀ := heightLe_inv_ratio_hV (H₁ := H₁) (H₂ := H₂) (H₃ := H₃) ht e σ
   have K (l : PrimePadicIso) [PadicPlace l.1] : let ϑ := (θ l).powTwist j; ∃ Ξ,
       AuxPair.IsTestForm _ l.1 Ξ ∧ ‖ιₚ V‖ *
-      l.1 ^ (-D.forcedPart l.1) ≤ ‖ιₚ (N ^ 2 * inner ℂ Ξ (Pair.trivialLift H ϑ) / q₂.ratio ϑ)‖ := ?_
-  have hV (σ : ℂ ≃+* ℂ) : ‖σ V‖ ≤ exp D.B₀ := by
-    choose _ _ _ h using exists_factorisation_le (σ : ℂ →+* ℂ) e 1
-    simp at h; grw [h, ht]; repeat grw [norm_conj_intAlgPart_le]
-    use D.le_of_hasLogBound D.lt_of_hasLogBound; all_goals apply_assumption
+      l.1 ^ (-D.forcedPart l.1) ≤ ‖ιₚ (N ^ 2 * inner ℂ Ξ (Pair.trivialLift H ϑ) / q₂.ratio ϑ)‖ :=
+    heightLe_inv_ratio_K (hE := hE) (c₁ := c₁) (H₁ := H₁) (H₂ := H₂) (c₃ := c₃) (H₃ := H₃) t0 hd e A l ((θ l).powTwist j) (o.1 l)
   refine (((heightLe_norm_trivialLift_sq hE).mul
     ((o.3 j q₂ 1 (by simpa [Pair.IsRamified, c₂] using D.omega_zpow_ne_one 1)).pow 2)).mul
     (y' := fun ι ↦ (q₂.ratio ((θ ι).powTwist j) / ‖Pair.trivialLift H ((θ ι).powTwist j)‖) ^ 2 /
@@ -192,35 +269,15 @@ lemma heightLe_inv_ratio {θ} (o : D.IsFitFamily θ) (j : D.LiftIndex) (p : D.Pa
     simp [rpow_def_of_pos, ι.1.2.pos, exp_neg, ratio_ne_zero_and_real, field, -map_natCast, N,
       ← span_singleton_smul_eq (left_ne_zero_of_smul (trivialLift_ne_zero H .one)).isUnit
       (LValueData.trivialLift _), starProjection_singleton, ↓← Pair.trivialLift.eq_1] at this ⊢
-    grw [this]; ring_nf; rfl, Filter.eventually_atTop.2 ⟨⌈D.x₁⌉₊, fun U hU ↦ by
+    grw [this]; exact le_of_eq (by rw [mul_comm (D.forcedPart _)]; ring1), Filter.eventually_atTop.2 ⟨⌈D.x₁⌉₊, fun U hU ↦ by
     simp [dirCost, forcedPart, sum_mul, mul_sum, (filter ..).sum_comm, mul_assoc,
       D.primeSum_eq_sum_localAsk hU, (D.le_of_hasLogBound : D.nominalWeight _ ≤ D.a)]
     grw [g, (D.le_of_hasLogBound : D.x ^ 999 ≤ D.B₀)]; linarith; simp⟩⟩).mono (add_sub_cancel ..).le
-    fun ι ↦ ?_
-  have := @ratio_ne_zero_and_real
-  have := @NeZero.ne ℕ
-  simp [ratio_eq_intAlgPart_div H, Pair.intAlgPart, denomBound, twist_one_spec, field, *]
-  repeat grw [norm_natCast_le_one]; simp
-  intro ϑ; let b := (lValueData H ϑ).auxPair.b / (lValueData H₂.2 ϑ).auxPair.b
-  obtain ⟨α, x₀, hα, hd⟩ :=
-    hd (D.𝔪 ϑ 1 false) (pow_one D.piGBar ▸ D.ideal_untwistedModulus_eq_span) _
-  obtain ⟨z, ψ, hr⟩ := exists_twisted_classSum_ge (D.levelPlaces ϑ).chosenPlace _
-    (D.finite_isChosen.mem_toFinset.2 ·.2.2.1) ιₚ (modKernel (stdSpace ..) (stdSpace ..) 1 b _
-    (Pi.single x₀ 1) (.monomial α 1) ⟨1, ·⟩ 1) le_rfl le_rfl A
-  obtain ⟨ψ₃, ψ₁, hψ, h⟩ := exists_factorisation_le ιₚ e ψ
-  refine (exists_test_form_inner_kernelForm (H₁ ψ₁) H₂ (H₃ ψ₃) (b := b / ψ.1.1) hE ϑ (o.1 l) x₀ hα
-    (by simp [b, AuxPair.b, ← hψ, c₁, c₃, twist_one_spec, div_div, mul_assoc])).imp fun Ξ ⟨E, T⟩ ↦
-    ⟨T, ?_⟩
-  have n : stdClassSum (lValueData H ϑ).chosenLevel 1 =
-    (N : ℂ) := show stdClassSum D.chosenLevel 1 = _ by simp [classSum, A, N]; rfl
-  simp [MvPowerSeries.coeff_apply, Space.jetSeries_apply, modKernel, pairTheta, pairWeil, modDatum,
-    n] at hd hr E
-  grw [hd, hr, h, ratio_eq_intAlgPart_div H₂.2, Pair.trivialLift, inner_smul_right,
-    ← inner_conj_symm, inner_trivialLift _ z]
-  simp [map_classSum, hα, theta_eq_inner_kernelForm, division_def, ← mul_classSum, ← classSum_mul,
-    α.degree_eq_sum, sum_prod_type, eq_div_of_mul_eq (by simp [N]) (E _)]
-  field_simp [t0]
-  ring_nf; rfl
+    fun ι ↦ by
+      have := @ratio_ne_zero_and_real
+      have := @NeZero.ne ℕ
+      simp [ratio_eq_intAlgPart_div H, Pair.intAlgPart, denomBound, twist_one_spec, field, *]
+      repeat grw [norm_natCast_le_one]; simp
 
 /-- For m-fold twists θ(ι) satisfying `Data.IsFitFamily` and 1 ≤ j ≤ m, the numbers
 (Γ(θ(ι)^j)/Γ(1))⁻¹, Γ = `Data.heckeValueProd`, have height (`HeightLe`) at most
