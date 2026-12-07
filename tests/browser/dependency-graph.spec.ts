@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { catalogue, routeCatalogue } from "./catalogue-fixture";
+import { catalogue, record, routeCatalogue } from "./catalogue-fixture";
 import { cmp } from "../../core/rational.mjs";
 import { verifiedHere } from "../../core/catalogue.mjs";
 
@@ -62,17 +62,31 @@ test("the front page shows the ancestry of the best submission", async ({
   page,
 }) => {
   const data = catalogue();
+  // A bound-1/2 submission must not take over the ancestry graph.
+  data.records.push(
+    record({
+      id: "fixture-half",
+      title: "Example prover · Bound one half",
+      authors: [{ name: "Example prover" }],
+      theta: { numerator: "1", denominator: "2" },
+      certificate_url: "certificates/fixture-half.json",
+    }),
+  );
   await routeCatalogue(page, data);
   await page.goto("/");
   const ancestry = page.getByRole("region", {
     name: "Ancestry graph of best submission",
   });
-  const best = data.records
+  // Bound-1/2 submissions are left out of the ancestry graph.
+  const aboveHalf = data.records.filter(
+    (r) => cmp(r.theta, { numerator: "1", denominator: "2" }) !== 0,
+  );
+  const best = aboveHalf
     .filter(verifiedHere)
     .sort((a, b) => cmp(a.theta, b.theta))[0];
   const expected = new Set<string>();
   const walk = (id: string) => {
-    const r = data.records.find((r) => r.id === id);
+    const r = aboveHalf.find((r) => r.id === id);
     if (!r || expected.has(id)) return;
     expected.add(id);
     r.builds_on.forEach(walk);
@@ -83,6 +97,7 @@ test("the front page shows the ancestry of the best submission", async ({
     .locator("circle.node")
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-node")!));
   expect(ids.sort()).toEqual([...expected].sort());
+  expect(ids).not.toContain("fixture-half");
 
   await page
     .getByRole("region", { name: "Contributor leaderboard" })

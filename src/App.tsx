@@ -32,6 +32,7 @@ const leanTheorem = `theorem quasi_riemann_bound
     (hs : (θ : ℝ) < s.re) (hpole : ¬ (χ = 1 ∧ s = 1)) :
     LFunction χ s ≠ 0 := by
   sorry`;
+const HALF = { numerator: "1", denominator: "2" };
 // Side-by-side front page layout; matches the .front-row breakpoint.
 const wideQuery = "(min-width: 1000px)";
 const subscribeWide = (notify: () => void) => {
@@ -134,19 +135,26 @@ export default function App() {
     best = [...active]
       .filter(verifiedHere)
       .sort((a, b) => cmp(a.theta, b.theta))[0];
-  // The best verified submission together with everything it builds on.
+  // The ancestry graph leaves out bound-1/2 submissions: they stand outside the
+  // chain of incremental improvements, so rooting the graph at one shows a
+  // single disconnected node.
+  const aboveHalf = active.filter((r) => cmp(r.theta, HALF) !== 0),
+    ancestryRoot = aboveHalf
+      .filter(verifiedHere)
+      .sort((a, b) => cmp(a.theta, b.theta))[0];
+  // The best verified submission above 1/2 with everything it builds on.
   const ancestry = useMemo(() => {
-    if (!best) return [];
-    const byId = new Map(all.map((r) => [r.id, r]));
+    if (!ancestryRoot) return [];
+    const byId = new Map(aboveHalf.map((r) => [r.id, r]));
     const keep = new Set<string>();
     const walk = (id: string) => {
       if (keep.has(id) || !byId.has(id)) return;
       keep.add(id);
       byId.get(id)!.builds_on.forEach(walk);
     };
-    walk(best.id);
-    return all.filter((r) => keep.has(r.id));
-  }, [all, best]);
+    walk(ancestryRoot.id);
+    return aboveHalf.filter((r) => keep.has(r.id));
+  }, [aboveHalf, ancestryRoot]);
   // The front-page contributor box is as tall as the ancestry graph beside it.
   useEffect(() => {
     const el = ancestryBox.current;
@@ -156,7 +164,7 @@ export default function App() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [tab, best?.id]);
+  }, [tab, ancestryRoot?.id]);
   const revealRecord = (id: string) => {
     // Opens in whichever view (graph or list) the user last chose.
     setTab("Submissions");
@@ -352,7 +360,7 @@ export default function App() {
                           onClick: (event) => navigate(event, "Contributors"),
                         }}
                       />
-                      {best && (
+                      {ancestryRoot && (
                         <section
                           ref={ancestryBox}
                           className="ancestry"
